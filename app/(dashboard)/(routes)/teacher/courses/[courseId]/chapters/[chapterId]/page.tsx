@@ -1,9 +1,11 @@
 import Link from 'next/link'
-import { auth } from '@clerk/nextjs'
 import { redirect } from 'next/navigation'
 import { ArrowLeft, Eye, LayoutDashboard, Video } from 'lucide-react'
 
-import { db } from '@/lib/db'
+import { auth } from '@/lib/auth'
+import { adminDb } from '@/lib/firebase-admin'
+import { COLLECTIONS, docToData } from '@/lib/firestore-helpers'
+import type { Chapter, Course, MuxData } from '@/types/lms'
 import { Banner } from '@/components/banner'
 import { IconBadge } from '@/components/icon-badge'
 import { ChapterActions } from './_components/chapter-actions'
@@ -20,29 +22,37 @@ const ChapterIdPage = async ({
     chapterId: string
   }
 }) => {
-  const { userId } = auth()
+  const { userId } = await auth()
 
   if (!userId) {
     return redirect('/')
   }
 
-  const chapter = await db.chapter.findUnique({
-    where: {
-      id: params.chapterId,
-      courseId: params.courseId,
-    },
-    include: {
-      muxData: true,
-      course: {
-        select: {
-          userId: true,
-        },
-      },
-    },
-  })
+  const [chapterDoc, courseDoc, muxDoc] = await Promise.all([
+    adminDb.collection(COLLECTIONS.CHAPTERS).doc(params.chapterId).get(),
+    adminDb.collection(COLLECTIONS.COURSES).doc(params.courseId).get(),
+    adminDb.collection(COLLECTIONS.MUX_DATA).doc(params.chapterId).get(),
+  ])
 
-  if (!chapter || chapter.course.userId !== userId) {
+  const chapterData = docToData<Chapter>(chapterDoc)
+  const courseData = docToData<Course>(courseDoc)
+  const muxData = docToData<MuxData>(muxDoc)
+
+  if (
+    !chapterData ||
+    chapterData.courseId !== params.courseId ||
+    !courseData ||
+    courseData.userId !== userId
+  ) {
     return redirect('/')
+  }
+
+  const chapter = {
+    ...chapterData,
+    muxData,
+    course: {
+      userId: courseData.userId,
+    },
   }
 
   const requiredFields = [chapter.title, chapter.description, chapter.videoUrl]

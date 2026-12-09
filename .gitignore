@@ -1,7 +1,7 @@
 # See https://help.github.com/articles/ignoring-files/ for more about ignoring files.
 
 # dependencies
-/node_modules
+node_modules/
 /.pnp
 .pnp.js
 
@@ -14,6 +14,7 @@
 
 # production
 /build
+/functions/lib/
 
 # misc
 .DS_Store
@@ -25,8 +26,21 @@ yarn-debug.log*
 yarn-error.log*
 
 # local env files
-.env*.local
 .env
+.env*.local
+functions/.env
+functions/.env.*
+!.env.example
+!functions/.env.example
+
+# firebase
+.firebase/
+firebase-debug.log*
+firestore-debug.log*
+ui-debug.log*
+pubsub-debug.log*
+*firebase-adminsdk*.json
+*service-account*.json
 
 # vercel
 .vercel

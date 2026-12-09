@@ -1,12 +1,12 @@
-import { auth } from '@clerk/nextjs'
 import { redirect } from 'next/navigation'
 
+import { auth } from '@/lib/auth'
 import { Chart } from './_components/chart'
 import { DataCard } from './_components/data-card'
 import { getAnalytics } from '@/actions/get-analytics'
 
 const AnalyticsPage = async () => {
-  const { userId } = auth()
+  const { userId } = await auth()
 
   if (!userId) {
     return redirect('/')

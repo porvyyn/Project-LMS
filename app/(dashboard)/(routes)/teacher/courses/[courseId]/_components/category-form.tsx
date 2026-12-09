@@ -1,11 +1,11 @@
 'use client'
 
 import * as z from 'zod'
-import axios from 'axios'
+import { api } from '@/lib/api'
 import { useState } from 'react'
 import toast from 'react-hot-toast'
 import { Pencil } from 'lucide-react'
-import { Course } from '@prisma/client'
+import type { Course } from '@/types/lms'
 import { useForm } from 'react-hook-form'
 import { useRouter } from 'next/navigation'
 import { zodResolver } from '@hookform/resolvers/zod'
@@ -57,7 +57,7 @@ export const CategoryForm = ({
 
   const onSubmit = async (values: z.infer<typeof formSchema>) => {
     try {
-      await axios.patch(`/api/courses/${courseId}`, values)
+      await api.patch(`/courses/${courseId}`, values)
       toast.success('Course updated')
       toggleEdit()
       router.refresh()

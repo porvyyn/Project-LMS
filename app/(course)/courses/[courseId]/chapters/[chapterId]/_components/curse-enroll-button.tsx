@@ -1,6 +1,6 @@
 'use client'
 
-import axios from 'axios'
+import { api } from '@/lib/api'
 import { useState } from 'react'
 import toast from 'react-hot-toast'
 
@@ -21,7 +21,7 @@ export const CurseEnrollButton = ({
   const enroll = async () => {
     try {
       setIsLoading(true)
-      const response = await axios.post(`/api/courses/${courseId}/checkout`)
+      const response = await api.post(`/courses/${courseId}/checkout`)
       window.location.assign(response.data.url)
     } catch (error) {
       toast.error('Something went wrong')

@@ -1,16 +1,16 @@
-import { auth } from '@clerk/nextjs'
 import { redirect } from 'next/navigation'
 
+import { auth } from '@/lib/auth'
 import { isTeacher } from '@/lib/teacher'
 
-export default function TeacherLayout({
+export default async function TeacherLayout({
   children,
 }: {
   children: React.ReactNode
 }) {
-  const { userId } = auth()
+  const { userId } = await auth()
 
-  if (!isTeacher(userId) || !userId) return redirect('/')
+  if (!userId || !isTeacher(userId)) return redirect('/')
 
   return <>{children}</>
 }

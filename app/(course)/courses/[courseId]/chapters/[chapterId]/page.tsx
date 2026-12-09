@@ -1,7 +1,7 @@
 import { File } from 'lucide-react'
-import { auth } from '@clerk/nextjs'
 import { redirect } from 'next/navigation'
 
+import { auth } from '@/lib/auth'
 import { Banner } from '@/components/banner'
 import { Preview } from '@/components/preview'
 import { getChapter } from '@/actions/get-chapter'
@@ -18,7 +18,7 @@ export default async function ChapterIdPage({
     chapterId: string
   }
 }) {
-  const { userId } = auth()
+  const { userId } = await auth()
 
   if (!userId) {
     return redirect('/')

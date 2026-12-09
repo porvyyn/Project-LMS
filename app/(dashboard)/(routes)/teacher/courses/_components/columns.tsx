@@ -1,7 +1,7 @@
 'use client'
 
 import Link from 'next/link'
-import { Course } from '@prisma/client'
+import type { Course } from '@/types/lms'
 import { ColumnDef } from '@tanstack/react-table'
 import { ArrowUpDown, MoreHorizontal, Pencil, X } from 'lucide-react'
 

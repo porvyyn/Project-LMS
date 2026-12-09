@@ -1,5 +1,5 @@
 import { Menu } from 'lucide-react'
-import { Chapter, Course, UserProgress } from '@prisma/client'
+import type { Chapter, Course, UserProgress } from '@/types/lms'
 
 import { CourseSidebar } from './course-sidebar'
 import { Sheet, SheetContent, SheetTrigger } from '@/components/ui/sheet'

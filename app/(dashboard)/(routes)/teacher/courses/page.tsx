@@ -1,24 +1,26 @@
-import axios from 'axios'
-import { auth } from '@clerk/nextjs'
 import { redirect } from 'next/navigation'
 
-import { db } from '@/lib/db'
+import { auth } from '@/lib/auth'
+import { adminDb } from '@/lib/firebase-admin'
+import { COLLECTIONS, queryToData } from '@/lib/firestore-helpers'
+import type { Course } from '@/types/lms'
 import { columns } from './_components/columns'
 import { DataTable } from './_components/data-table'
 
 const CoursesPage = async () => {
-  const { userId } = auth()
+  const { userId } = await auth()
 
   if (!userId) return redirect('/')
 
-  const courses = await db.course.findMany({
-    where: {
-      userId,
-    },
-    orderBy: {
-      createdAt: 'desc',
-    },
-  })
+  const coursesSnap = await adminDb
+    .collection(COLLECTIONS.COURSES)
+    .where('userId', '==', userId)
+    .get()
+
+  const courses = queryToData<Course>(coursesSnap).sort(
+    (a, b) =>
+      new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime(),
+  )
 
   return (
     <div className="p-6">

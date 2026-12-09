@@ -1,11 +1,11 @@
 'use client'
 
 import * as z from 'zod'
-import axios from 'axios'
+import { api } from '@/lib/api'
 import Image from 'next/image'
 import { useState } from 'react'
 import toast from 'react-hot-toast'
-import { Course } from '@prisma/client'
+import type { Course } from '@/types/lms'
 import { useRouter } from 'next/navigation'
 import { ImageIcon, Pencil, PlusCircle } from 'lucide-react'
 
@@ -30,7 +30,7 @@ export const ImageForm = ({ courseId, initialData }: ImageFormProps) => {
 
   const onSubmit = async (values: z.infer<typeof formSchema>) => {
     try {
-      await axios.patch(`/api/courses/${courseId}`, values)
+      await api.patch(`/courses/${courseId}`, values)
       toast.success('Course updated')
       toggleEdit()
       router.refresh()

@@ -1,12 +1,12 @@
 'use client'
 
 import * as z from 'zod'
-import axios from 'axios'
+import { api } from '@/lib/api'
 import { useState } from 'react'
 import toast from 'react-hot-toast'
 import { useRouter } from 'next/navigation'
 import { File, Loader2, PlusCircle, X } from 'lucide-react'
-import { Attachment, Course } from '@prisma/client'
+import type { Attachment, Course } from '@/types/lms'
 
 import { Button } from '@/components/ui/button'
 import { FileUpload } from '@/components/file-upload'
@@ -33,7 +33,7 @@ export const AttachmentForm = ({
 
   const onSubmit = async (values: z.infer<typeof formSchema>) => {
     try {
-      await axios.post(`/api/courses/${courseId}/attachments`, values)
+      await api.post(`/courses/${courseId}/attachments`, values)
       toast.success('Course updated')
       toggleEdit()
       router.refresh()
@@ -46,7 +46,7 @@ export const AttachmentForm = ({
     try {
       setDeletingId(id)
 
-      await axios.delete(`/api/courses/${courseId}/attachments/${id}`)
+      await api.delete(`/courses/${courseId}/attachments/${id}`)
 
       toast.success('Attachment deleted')
       router.refresh()

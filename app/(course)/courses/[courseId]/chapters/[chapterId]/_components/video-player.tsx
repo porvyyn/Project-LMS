@@ -1,6 +1,6 @@
 'use client'
 
-import axios from 'axios'
+import { api } from '@/lib/api'
 import { useState } from 'react'
 import { toast } from 'react-hot-toast'
 import { useRouter } from 'next/navigation'
@@ -40,8 +40,8 @@ export const VideoPlayer = ({
       })
 
       if (completeOnEnd) {
-        await axios.put(
-          `/api/courses/${courseId}/chapters/${chapterId}/progress`,
+        await api.put(
+          `/courses/${courseId}/chapters/${chapterId}/progress`,
           {
             isCompleted: true,
           },

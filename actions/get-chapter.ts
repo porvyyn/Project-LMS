@@ -1,6 +1,17 @@
-import { Attachment, Chapter } from '@prisma/client'
-
-import { db } from '@/lib/db'
+import { adminDb } from '@/lib/firebase-admin'
+import {
+  COLLECTIONS,
+  docToData,
+  queryToData,
+} from '@/lib/firestore-helpers'
+import type {
+  Attachment,
+  Chapter,
+  Course,
+  MuxData,
+  Purchase,
+  UserProgress,
+} from '@/types/lms'
 
 interface GetChapterProps {
   userId: string
@@ -14,78 +25,71 @@ export const getChapter = async ({
   chapterId,
 }: GetChapterProps) => {
   try {
-    const purchase = await db.purchase.findUnique({
-      where: {
-        userId_courseId: {
-          userId,
-          courseId,
-        },
-      },
-    })
+    const [purchaseDoc, courseDoc, chapterDoc] = await Promise.all([
+      adminDb
+        .collection(COLLECTIONS.PURCHASES)
+        .doc(`${userId}_${courseId}`)
+        .get(),
+      adminDb.collection(COLLECTIONS.COURSES).doc(courseId).get(),
+      adminDb.collection(COLLECTIONS.CHAPTERS).doc(chapterId).get(),
+    ])
 
-    const course = await db.course.findUnique({
-      where: {
-        id: courseId,
-        isPublished: true,
-      },
-      select: {
-        price: true,
-      },
-    })
+    const purchase = docToData<Purchase>(purchaseDoc)
+    const courseData = docToData<Course>(courseDoc)
+    const chapter = docToData<Chapter>(chapterDoc)
 
-    const chapter = await db.chapter.findUnique({
-      where: {
-        courseId,
-        id: chapterId,
-        isPublished: true,
-      },
-    })
+    const course =
+      courseData && courseData.isPublished
+        ? { price: courseData.price }
+        : null
 
-    if (!chapter || !course) {
-      throw new Error('Chapter or course no found')
+    if (
+      !chapter ||
+      !chapter.isPublished ||
+      chapter.courseId !== courseId ||
+      !course
+    ) {
+      throw new Error('Chapter or course not found')
     }
 
-    let muxData = null
+    let muxData: MuxData | null = null
     let attachments: Attachment[] = []
     let nextChapter: Chapter | null = null
 
     if (purchase) {
-      attachments = await db.attachment.findMany({
-        where: {
-          courseId,
-        },
-      })
+      const attachmentsSnap = await adminDb
+        .collection(COLLECTIONS.ATTACHMENTS)
+        .where('courseId', '==', courseId)
+        .get()
+
+      attachments = queryToData<Attachment>(attachmentsSnap)
     }
 
     if (chapter.isFree || purchase) {
-      muxData = await db.muxData.findUnique({
-        where: {
-          chapterId,
-        },
-      })
+      const [muxDoc, chaptersSnap] = await Promise.all([
+        adminDb.collection(COLLECTIONS.MUX_DATA).doc(chapterId).get(),
+        adminDb
+          .collection(COLLECTIONS.CHAPTERS)
+          .where('courseId', '==', courseId)
+          .where('isPublished', '==', true)
+          .get(),
+      ])
 
-      nextChapter = await db.chapter.findFirst({
-        where: {
-          courseId,
-          isPublished: true,
-          position: {
-            gt: chapter?.position,
-          },
-        },
-        orderBy: {
-          position: 'asc',
-        },
-      })
+      muxData = docToData<MuxData>(muxDoc)
+
+      const laterChapters = queryToData<Chapter>(chaptersSnap)
+        .filter(c => c.position > chapter.position)
+        .sort((a, b) => a.position - b.position)
+
+      nextChapter = laterChapters[0] ?? null
     }
 
-    const userProgress = await db.userProgress.findUnique({
-      where: {
-        userId_chapterId: {
-          userId,
-          chapterId,
-        },
-      },
-    })
+    const userProgressDoc = await adminDb
+      .collection(COLLECTIONS.USER_PROGRESS)
+      .doc(`${userId}_${chapterId}`)
+      .get()
+
+    const userProgress = docToData<UserProgress>(userProgressDoc)
 
     return {
       course,
@@ -103,7 +107,7 @@ export const getChapter = async ({
       chapter: null,
       muxData: null,
       attachments: [],
-      purchased: false,
+      purchase: null,
       nextChapter: null,
       userProgress: null,
     }

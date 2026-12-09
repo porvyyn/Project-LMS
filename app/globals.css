@@ -76,6 +76,7 @@ body,
   * {
     @apply border-border;
   }
+
   body {
     @apply bg-background text-foreground;
   }
@@ -84,5 +85,3 @@ body,
 .ql-container {
   font-size: 1rem !important;
 }
-
-@import '~@uploadthing/react/styles.css';

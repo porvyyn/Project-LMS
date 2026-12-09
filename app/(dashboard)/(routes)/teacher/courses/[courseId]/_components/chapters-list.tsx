@@ -1,7 +1,7 @@
 'use client'
 
 import { Grip, Pencil } from 'lucide-react'
-import { Chapter } from '@prisma/client'
+import type { Chapter } from '@/types/lms'
 import { useEffect, useState } from 'react'
 import {
   Draggable,

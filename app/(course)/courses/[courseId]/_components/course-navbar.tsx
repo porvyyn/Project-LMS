@@ -1,4 +1,4 @@
-import { Chapter, Course, UserProgress } from '@prisma/client'
+import type { Chapter, Course, UserProgress } from '@/types/lms'
 
 import { NavbarRoutes } from '@/components/navbar-routes'
 import { CourseMobileSidebar } from './course-mobile-sidebar'

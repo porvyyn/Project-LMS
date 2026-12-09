@@ -1,8 +1,9 @@
-import { auth } from '@clerk/nextjs'
 import { redirect } from 'next/navigation'
-import { Chapter, Course, UserProgress } from '@prisma/client'
 
-import { db } from '@/lib/db'
+import { auth } from '@/lib/auth'
+import { adminDb } from '@/lib/firebase-admin'
+import { COLLECTIONS, docToData } from '@/lib/firestore-helpers'
+import type { Chapter, Course, Purchase, UserProgress } from '@/types/lms'
 import { CourseSidebarItem } from './course-sidebar-item'
 import { CourseProgress } from '@/components/course-progress'
 
@@ -19,18 +20,15 @@ export const CourseSidebar = async ({
   course,
   progressCount,
 }: CourseSidebarProps) => {
-  const { userId } = auth()
+  const { userId } = await auth()
 
   if (!userId) return redirect('/')
 
-  const purchase = await db.purchase.findUnique({
-    where: {
-      userId_courseId: {
-        userId,
-        courseId: course.id,
-      },
-    },
-  })
+  const purchaseDoc = await adminDb
+    .collection(COLLECTIONS.PURCHASES)
+    .doc(`${userId}_${course.id}`)
+    .get()
+  const purchase = docToData<Purchase>(purchaseDoc)
 
   return (
     <div className="flex flex-col h-full overflow-y-auto border-r shadow-sm select-none">

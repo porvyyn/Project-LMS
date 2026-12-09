@@ -1,6 +1,6 @@
-import { Course, Purchase } from '@prisma/client'
-
-import { db } from '@/lib/db'
+import { adminDb } from '@/lib/firebase-admin'
+import { COLLECTIONS, queryToData } from '@/lib/firestore-helpers'
+import type { Course, Purchase } from '@/types/lms'
 
 type PurchaseWithCourse = Purchase & {
   course: Course
@@ -18,7 +18,7 @@ const groupByCourse = (purchases: PurchaseWithCourse[]) => {
       grouped[courseTitle] = 0
     }
 
-    grouped[courseTitle] += purchase.course.price!
+    grouped[courseTitle] += purchase.course.price ?? 0
   })
 
   return grouped
@@ -26,18 +26,37 @@ const groupByCourse = (purchases: PurchaseWithCourse[]) => {
 
 export const getAnalytics = async (userId: string) => {
   try {
-    const purchases = await db.purchase.findMany({
-      where: {
-        course: {
-          userId,
-        },
-      },
-      include: {
-        course: true,
-      },
-    })
+    const coursesSnap = await adminDb
+      .collection(COLLECTIONS.COURSES)
+      .where('userId', '==', userId)
+      .get()
 
-    const groupedEarnings = groupByCourse(purchases)
+    const courses = queryToData<Course>(coursesSnap)
+    const courseMap = new Map(courses.map(c => [c.id, c]))
+
+    const purchasesList: PurchaseWithCourse[] = []
+
+    await Promise.all(
+      courses.map(async course => {
+        const purchasesSnap = await adminDb
+          .collection(COLLECTIONS.PURCHASES)
+          .where('courseId', '==', course.id)
+          .get()
+
+        const coursePurchases = queryToData<Purchase>(purchasesSnap)
+        for (const purchase of coursePurchases) {
+          const matchedCourse = courseMap.get(purchase.courseId)
+          if (matchedCourse) {
+            purchasesList.push({
+              ...purchase,
+              course: matchedCourse,
+            })
+          }
+        }
+      }),
+    )
+
+    const groupedEarnings = groupByCourse(purchasesList)
     const data = Object.entries(groupedEarnings).map(
       ([courseTitle, total]) => ({
         total,
@@ -46,7 +65,7 @@ export const getAnalytics = async (userId: string) => {
     )
 
     const totalRevenue = data.reduce((acc, curr) => acc + curr.total, 0)
-    const totalSales = purchases.length
+    const totalSales = purchasesList.length
 
     return {
       data,

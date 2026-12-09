@@ -1,13 +1,13 @@
 'use client'
 
 import * as z from 'zod'
-import axios from 'axios'
+import { api } from '@/lib/api'
 import { useState } from 'react'
 import toast from 'react-hot-toast'
 import { Loader, Loader2, PlusCircle } from 'lucide-react'
 import { useForm } from 'react-hook-form'
 import { useRouter } from 'next/navigation'
-import { Chapter, Course } from '@prisma/client'
+import type { Chapter, Course } from '@/types/lms'
 import { zodResolver } from '@hookform/resolvers/zod'
 
 import { cn } from '@/lib/utils'
@@ -52,7 +52,7 @@ export const ChaptersForm = ({ courseId, initialData }: ChaptersFormProps) => {
 
   const onSubmit = async (values: z.infer<typeof formSchema>) => {
     try {
-      await axios.post(`/api/courses/${courseId}/chapters`, values)
+      await api.post(`/courses/${courseId}/chapters`, values)
       toast.success('Chapter created')
       toggleCreating()
       router.refresh()
@@ -65,7 +65,7 @@ export const ChaptersForm = ({ courseId, initialData }: ChaptersFormProps) => {
     try {
       setIsUpdating(true)
 
-      await axios.put(`/api/courses/${courseId}/chapters/reorder`, {
+      await api.put(`/courses/${courseId}/chapters/reorder`, {
         list: updateData,
       })
 

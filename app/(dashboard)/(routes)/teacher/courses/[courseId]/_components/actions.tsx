@@ -1,6 +1,6 @@
 'use client'
 
-import axios from 'axios'
+import { api } from '@/lib/api'
 import { useState } from 'react'
 import toast from 'react-hot-toast'
 import { Trash } from 'lucide-react'
@@ -27,9 +27,9 @@ export const Actions = ({ courseId, disabled, isPublished }: ActionsProps) => {
       setIsLoading(true)
 
       if (isPublished) {
-        await axios.patch(`/api/courses/${courseId}/unpublish`)
+        await api.patch(`/courses/${courseId}/unpublish`)
       } else {
-        await axios.patch(`/api/courses/${courseId}/publish`)
+        await api.patch(`/courses/${courseId}/publish`)
         onOpen()
       }
 
@@ -50,7 +50,7 @@ export const Actions = ({ courseId, disabled, isPublished }: ActionsProps) => {
   const removeCourse = async () => {
     try {
       setIsLoading(true)
-      await axios.delete(`/api/courses/${courseId}`)
+      await api.delete(`/courses/${courseId}`)
 
       router.refresh()
       router.push('/teacher/courses')

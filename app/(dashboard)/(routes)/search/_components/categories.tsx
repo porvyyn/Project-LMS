@@ -1,7 +1,7 @@
 'use client'
 
 import { IconType } from 'react-icons'
-import { Category } from '@prisma/client'
+import type { Category } from '@/types/lms'
 import {
   FcMusic,
   FcFilmReel,

@@ -1,6 +1,6 @@
 'use client'
 
-import axios from 'axios'
+import { api } from '@/lib/api'
 import { useState } from 'react'
 import toast from 'react-hot-toast'
 import { Trash } from 'lucide-react'
@@ -31,12 +31,12 @@ export const ChapterActions = ({
       setIsLoading(true)
 
       if (isPublished) {
-        await axios.patch(
-          `/api/courses/${courseId}/chapters/${chapterId}/unpublish`,
+        await api.patch(
+          `/courses/${courseId}/chapters/${chapterId}/unpublish`,
         )
       } else {
-        await axios.patch(
-          `/api/courses/${courseId}/chapters/${chapterId}/publish`,
+        await api.patch(
+          `/courses/${courseId}/chapters/${chapterId}/publish`,
         )
       }
 
@@ -57,7 +57,7 @@ export const ChapterActions = ({
   const removeChapter = async () => {
     try {
       setIsLoading(true)
-      await axios.delete(`/api/courses/${courseId}/chapters/${chapterId}`)
+      await api.delete(`/courses/${courseId}/chapters/${chapterId}`)
 
       router.refresh()
       router.push(`/teacher/courses/${courseId}`)

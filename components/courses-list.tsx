@@ -1,4 +1,4 @@
-import { Course, Category } from '@prisma/client'
+import type { Category, Course } from '@/types/lms'
 
 import { CourseCard } from '@/components/course-card'
 

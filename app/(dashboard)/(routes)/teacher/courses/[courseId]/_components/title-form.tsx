@@ -1,7 +1,7 @@
 'use client'
 
 import * as z from 'zod'
-import axios from 'axios'
+import { api } from '@/lib/api'
 import { useState } from 'react'
 import toast from 'react-hot-toast'
 import { Pencil } from 'lucide-react'
@@ -48,7 +48,7 @@ export const TitleForm = ({ courseId, initialData }: TitleFormProps) => {
 
   const onSubmit = async (values: z.infer<typeof formSchema>) => {
     try {
-      await axios.patch(`/api/courses/${courseId}`, values)
+      await api.patch(`/courses/${courseId}`, values)
       toast.success('Course updated')
       toggleEdit()
       router.refresh()

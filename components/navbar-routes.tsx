@@ -3,11 +3,12 @@
 import Link from 'next/link'
 import { LogOut } from 'lucide-react'
 import { usePathname } from 'next/navigation'
-import { UserButton, useAuth } from '@clerk/nextjs'
 
 import { isTeacher } from '@/lib/teacher'
 import { SearchInput } from './search-input'
 import { Button } from '@/components/ui/button'
+import { UserButton } from '@/components/user-button'
+import { useAuth } from '@/components/providers/auth-provider'
 
 export const NavbarRoutes = () => {
   const { userId } = useAuth()
@@ -25,7 +26,7 @@ export const NavbarRoutes = () => {
         </div>
       )}
 
-      <div className="flex ml-auto gap-x-2">
+      <div className="flex ml-auto gap-x-2 items-center">
         {isTeacherPage || isCoursePage ? (
           <Link href="/">
             <Button size="sm" variant="ghost">

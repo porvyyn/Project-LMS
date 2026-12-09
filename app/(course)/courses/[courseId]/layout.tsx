@@ -1,8 +1,10 @@
-import { auth } from '@clerk/nextjs'
 import { redirect } from 'next/navigation'
 
-import { db } from '@/lib/db'
+import { auth } from '@/lib/auth'
+import { adminDb } from '@/lib/firebase-admin'
+import { COLLECTIONS, docToData, queryToData } from '@/lib/firestore-helpers'
 import { getProgress } from '@/actions/get-progress'
+import type { Chapter, Course, UserProgress } from '@/types/lms'
 import { CourseNavbar } from './_components/course-navbar'
 import { CourseSidebar } from './_components/course-sidebar'
 
@@ -13,34 +15,46 @@ export default async function CourseLayout({
   children: React.ReactNode
   params: { courseId: string }
 }) {
-  const { userId } = auth()
+  const { userId } = await auth()
 
   if (!userId) return redirect('/')
 
-  const course = await db.course.findUnique({
-    where: {
-      id: params.courseId,
-    },
-    include: {
-      chapters: {
-        where: {
-          isPublished: true,
-        },
-        include: {
-          userProgress: {
-            where: {
-              userId,
-            },
-          },
-        },
-        orderBy: {
-          position: 'asc',
-        },
-      },
-    },
-  })
+  const courseDoc = await adminDb
+    .collection(COLLECTIONS.COURSES)
+    .doc(params.courseId)
+    .get()
+  const courseData = docToData<Course>(courseDoc)
 
-  if (!course) return redirect('/')
+  if (!courseData) return redirect('/')
+
+  const chaptersSnap = await adminDb
+    .collection(COLLECTIONS.CHAPTERS)
+    .where('courseId', '==', params.courseId)
+    .where('isPublished', '==', true)
+    .get()
+
+  const chapters = queryToData<Chapter>(chaptersSnap).sort(
+    (a, b) => a.position - b.position,
+  )
+
+  const chaptersWithProgress = await Promise.all(
+    chapters.map(async chapter => {
+      const progressDoc = await adminDb
+        .collection(COLLECTIONS.USER_PROGRESS)
+        .doc(`${userId}_${chapter.id}`)
+        .get()
+      const progress = docToData<UserProgress>(progressDoc)
+      return {
+        ...chapter,
+        userProgress: progress ? [progress] : [],
+      }
+    }),
+  )
+
+  const course = {
+    ...courseData,
+    chapters: chaptersWithProgress,
+  }
 
   const progressCount = await getProgress(userId, course.id)
 

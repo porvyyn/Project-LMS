@@ -1,4 +1,3 @@
-import { auth } from '@clerk/nextjs'
 import { redirect } from 'next/navigation'
 import {
   File,
@@ -7,7 +6,10 @@ import {
   CircleDollarSign,
 } from 'lucide-react'
 
-import { db } from '@/lib/db'
+import { auth } from '@/lib/auth'
+import { adminDb } from '@/lib/firebase-admin'
+import { COLLECTIONS, docToData, queryToData } from '@/lib/firestore-helpers'
+import type { Attachment, Category, Chapter, Course } from '@/types/lms'
 import { Banner } from '@/components/banner'
 import { Actions } from './_components/actions'
 import { IconBadge } from '@/components/icon-badge'
@@ -26,39 +28,48 @@ const CourseIdPage = async ({
     courseId: string
   }
 }) => {
-  const { userId } = auth()
+  const { userId } = await auth()
 
   if (!userId) {
     return redirect('/')
   }
 
-  const course = await db.course.findUnique({
-    where: {
-      userId,
-      id: params.courseId,
-    },
-    include: {
-      attachments: {
-        orderBy: {
-          createdAt: 'desc',
-        },
-      },
-      chapters: {
-        orderBy: {
-          position: 'asc',
-        },
-      },
-    },
-  })
+  const [courseDoc, attachmentsSnap, chaptersSnap, categoriesSnap] =
+    await Promise.all([
+      adminDb.collection(COLLECTIONS.COURSES).doc(params.courseId).get(),
+      adminDb
+        .collection(COLLECTIONS.ATTACHMENTS)
+        .where('courseId', '==', params.courseId)
+        .get(),
+      adminDb
+        .collection(COLLECTIONS.CHAPTERS)
+        .where('courseId', '==', params.courseId)
+        .get(),
+      adminDb
+        .collection(COLLECTIONS.CATEGORIES)
+        .orderBy('name', 'asc')
+        .get(),
+    ])
 
-  const categories = await db.category.findMany({
-    orderBy: {
-      name: 'asc',
-    },
-  })
+  const courseData = docToData<Course>(courseDoc)
 
-  if (!course || course.userId !== userId) {
+  if (!courseData || courseData.userId !== userId) {
     return redirect('/')
+  }
+
+  const attachments = queryToData<Attachment>(attachmentsSnap).sort(
+    (a, b) =>
+      new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime(),
+  )
+  const chapters = queryToData<Chapter>(chaptersSnap).sort(
+    (a, b) => a.position - b.position,
+  )
+  const categories = queryToData<Category>(categoriesSnap)
+
+  const course = {
+    ...courseData,
+    attachments,
+    chapters,
   }
 
   const requiredFields = [

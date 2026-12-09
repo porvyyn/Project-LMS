@@ -1,12 +1,12 @@
 'use client'
 
 import * as z from 'zod'
-import axios from 'axios'
+import { api } from '@/lib/api'
 import { useState } from 'react'
 import toast from 'react-hot-toast'
 import { useRouter } from 'next/navigation'
 import MuxPlayer from '@mux/mux-player-react'
-import { Chapter, MuxData } from '@prisma/client'
+import type { Chapter, MuxData } from '@/types/lms'
 import { Pencil, PlusCircle, Video } from 'lucide-react'
 
 import { Button } from '@/components/ui/button'
@@ -35,8 +35,8 @@ export const ChapterVideoForm = ({
 
   const onSubmit = async (values: z.infer<typeof formSchema>) => {
     try {
-      await axios.patch(
-        `/api/courses/${courseId}/chapters/${chapterId}`,
+      await api.patch(
+        `/courses/${courseId}/chapters/${chapterId}`,
         values,
       )
       toast.success('Chapter updated')

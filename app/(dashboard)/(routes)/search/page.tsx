@@ -1,8 +1,10 @@
-import { auth } from '@clerk/nextjs'
 import { redirect } from 'next/navigation'
 
-import { db } from '@/lib/db'
+import { auth } from '@/lib/auth'
+import { adminDb } from '@/lib/firebase-admin'
+import { COLLECTIONS, queryToData } from '@/lib/firestore-helpers'
 import { getCourses } from '@/actions/get-courses'
+import type { Category } from '@/types/lms'
 import { Categories } from './_components/categories'
 import { SearchInput } from '@/components/search-input'
 import { CoursesList } from '@/components/courses-list'
@@ -15,15 +17,16 @@ interface SearchPageProps {
 }
 
 const SearchPage = async ({ searchParams }: SearchPageProps) => {
-  const { userId } = auth()
+  const { userId } = await auth()
 
   if (!userId) return redirect('/')
 
-  const categories = await db.category.findMany({
-    orderBy: {
-      name: 'asc',
-    },
-  })
+  const categoriesSnap = await adminDb
+    .collection(COLLECTIONS.CATEGORIES)
+    .orderBy('name', 'asc')
+    .get()
+
+  const categories = queryToData<Category>(categoriesSnap)
 
   const courses = await getCourses({
     userId,

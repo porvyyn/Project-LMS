@@ -1,7 +1,7 @@
 'use client'
 
 import * as z from 'zod'
-import axios from 'axios'
+import { api } from '@/lib/api'
 import Link from 'next/link'
 import toast from 'react-hot-toast'
 import { useForm } from 'react-hook-form'
@@ -38,7 +38,7 @@ const CreatePage = () => {
 
   const onSubmit = async (values: z.infer<typeof formSchema>) => {
     try {
-      const response = await axios.post('/api/courses', values)
+      const response = await api.post('/courses', values)
       router.push(`/teacher/courses/${response.data.id}`)
       toast.success('Course created')
     } catch (error) {
