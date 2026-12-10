@@ -15,7 +15,6 @@ export const COLLECTIONS = {
   COURSES: 'courses',
   ATTACHMENTS: 'attachments',
   CHAPTERS: 'chapters',
-  MUX_DATA: 'muxData',
   USER_PROGRESS: 'userProgress',
   PURCHASES: 'purchases',
   STRIPE_CUSTOMERS: 'stripeCustomers',

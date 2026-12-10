@@ -3,9 +3,9 @@ Object.defineProperty(exports, "__esModule", { value: true });
 exports.coursesRouter = void 0;
 const express_1 = require("express");
 const firebase_1 = require("../lib/firebase");
-const mux_1 = require("../lib/mux");
 const stripe_1 = require("../lib/stripe");
 const teacher_1 = require("../lib/teacher");
+const youtube_1 = require("../lib/youtube");
 const auth_1 = require("../middleware/auth");
 exports.coursesRouter = (0, express_1.Router)();
 exports.coursesRouter.use(auth_1.requireAuth);
@@ -138,20 +138,8 @@ exports.coursesRouter.delete('/:courseId', async (req, res) => {
                 .where('courseId', '==', courseId)
                 .get(),
         ]);
-        const muxVideo = (0, mux_1.getMuxVideo)();
         const batch = firebase_1.adminDb.batch();
         for (const chapterDoc of chaptersSnap.docs) {
-            const muxDoc = await firebase_1.adminDb
-                .collection(firebase_1.COLLECTIONS.MUX_DATA)
-                .doc(chapterDoc.id)
-                .get();
-            if (muxDoc.exists) {
-                const assetId = muxDoc.data()?.assetId;
-                if (assetId) {
-                    await muxVideo.Assets.del(assetId).catch(() => { });
-                }
-                batch.delete(muxDoc.ref);
-            }
             const progressSnap = await firebase_1.adminDb
                 .collection(firebase_1.COLLECTIONS.USER_PROGRESS)
                 .where('chapterId', '==', chapterDoc.id)
@@ -403,20 +391,6 @@ exports.coursesRouter.delete('/:courseId/chapters/:chapterId', async (req, res) 
             return;
         }
         const chapterData = chapterDoc.data();
-        if (chapterData.videoUrl) {
-            const muxDoc = await firebase_1.adminDb
-                .collection(firebase_1.COLLECTIONS.MUX_DATA)
-                .doc(chapterId)
-                .get();
-            if (muxDoc.exists) {
-                const assetId = muxDoc.data()?.assetId;
-                if (assetId) {
-                    const muxVideo = (0, mux_1.getMuxVideo)();
-                    await muxVideo.Assets.del(assetId).catch(() => { });
-                }
-                await muxDoc.ref.delete();
-            }
-        }
         await chapterRef.delete();
         await unpublishCourseIfNoPublishedChapters(courseId);
         res.json({ id: chapterDoc.id, ...chapterData });
@@ -456,29 +430,23 @@ exports.coursesRouter.patch('/:courseId/chapters/:chapterId', async (req, res) =
                 updateData[field] = values[field];
             }
         }
-        await chapterRef.update(updateData);
-        if (values.videoUrl) {
-            const muxVideo = (0, mux_1.getMuxVideo)();
-            const muxRef = firebase_1.adminDb.collection(firebase_1.COLLECTIONS.MUX_DATA).doc(chapterId);
-            const existingMux = await muxRef.get();
-            if (existingMux.exists) {
-                const oldAssetId = existingMux.data()?.assetId;
-                if (oldAssetId) {
-                    await muxVideo.Assets.del(oldAssetId).catch(() => { });
+        if ('videoUrl' in updateData) {
+            const rawVideoUrl = updateData.videoUrl;
+            if (rawVideoUrl !== null && rawVideoUrl !== undefined) {
+                const trimmedUrl = typeof rawVideoUrl === 'string' ? rawVideoUrl.trim() : '';
+                if (!trimmedUrl) {
+                    updateData.videoUrl = null;
                 }
-                await muxRef.delete();
+                else if (!(0, youtube_1.isValidYouTubeUrl)(trimmedUrl)) {
+                    res.status(400).send('Invalid YouTube URL');
+                    return;
+                }
+                else {
+                    updateData.videoUrl = trimmedUrl;
+                }
             }
-            const asset = await muxVideo.Assets.create({
-                test: false,
-                input: values.videoUrl,
-                playback_policy: 'public',
-            });
-            await muxRef.set({
-                chapterId,
-                assetId: asset.id,
-                playbackId: asset.playback_ids?.[0]?.id ?? null,
-            });
         }
+        await chapterRef.update(updateData);
         const updated = await chapterRef.get();
         res.json({ id: updated.id, ...updated.data() });
     }
@@ -502,15 +470,11 @@ exports.coursesRouter.patch('/:courseId/chapters/:chapterId/publish', async (req
             return;
         }
         const chapterRef = firebase_1.adminDb.collection(firebase_1.COLLECTIONS.CHAPTERS).doc(chapterId);
-        const [chapterDoc, muxDoc] = await Promise.all([
-            chapterRef.get(),
-            firebase_1.adminDb.collection(firebase_1.COLLECTIONS.MUX_DATA).doc(chapterId).get(),
-        ]);
+        const chapterDoc = await chapterRef.get();
         const chapter = chapterDoc.data();
         if (!chapterDoc.exists ||
             !chapter ||
             chapter.courseId !== courseId ||
-            !muxDoc.exists ||
             !chapter.title ||
             !chapter.videoUrl ||
             !chapter.description) {

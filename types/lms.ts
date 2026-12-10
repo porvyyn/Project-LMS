@@ -31,20 +31,13 @@ export interface Chapter {
   id: string
   title: string
   description: string | null
-  videoUrl: string | null
+  videoUrl?: string | null
   position: number
   isPublished: boolean
   isFree: boolean
   courseId: string
   createdAt: Date
   updatedAt: Date
-}
-
-export interface MuxData {
-  id: string
-  assetId: string
-  playbackId: string | null
-  chapterId: string
 }
 
 export interface UserProgress {

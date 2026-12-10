@@ -8,7 +8,6 @@ import type {
   Attachment,
   Chapter,
   Course,
-  MuxData,
   Purchase,
   UserProgress,
 } from '@/types/lms'
@@ -52,7 +51,6 @@ export const getChapter = async ({
       throw new Error('Chapter or course not found')
     }
 
-    let muxData: MuxData | null = null
     let attachments: Attachment[] = []
     let nextChapter: Chapter | null = null
 
@@ -65,17 +63,14 @@ export const getChapter = async ({
       attachments = queryToData<Attachment>(attachmentsSnap)
     }
 
-    if (chapter.isFree || purchase) {
-      const [muxDoc, chaptersSnap] = await Promise.all([
-        adminDb.collection(COLLECTIONS.MUX_DATA).doc(chapterId).get(),
-        adminDb
-          .collection(COLLECTIONS.CHAPTERS)
-          .where('courseId', '==', courseId)
-          .where('isPublished', '==', true)
-          .get(),
-      ])
+    const canWatch = chapter.isFree || !!purchase
 
-      muxData = docToData<MuxData>(muxDoc)
+    if (canWatch) {
+      const chaptersSnap = await adminDb
+        .collection(COLLECTIONS.CHAPTERS)
+        .where('courseId', '==', courseId)
+        .where('isPublished', '==', true)
+        .get()
 
       const laterChapters = queryToData<Chapter>(chaptersSnap)
         .filter(c => c.position > chapter.position)
@@ -93,8 +88,7 @@ export const getChapter = async ({
 
     return {
       course,
-      chapter,
-      muxData,
+      chapter: canWatch ? chapter : { ...chapter, videoUrl: null },
       purchase,
       attachments,
       nextChapter,
@@ -105,7 +99,6 @@ export const getChapter = async ({
     return {
       course: null,
       chapter: null,
-      muxData: null,
       attachments: [],
       purchase: null,
       nextChapter: null,

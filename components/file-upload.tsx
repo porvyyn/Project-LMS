@@ -9,7 +9,7 @@ import { getDownloadURL, ref, uploadBytesResumable } from 'firebase/storage'
 import { firebaseAuth, firebaseStorage } from '@/lib/firebase'
 import { Progress } from '@/components/ui/progress'
 
-export type UploadEndpoint = 'courseImage' | 'courseAttachment' | 'chapterVideo'
+export type UploadEndpoint = 'courseImage' | 'courseAttachment'
 
 interface FileUploadProps {
   onChange: (url?: string) => void
@@ -30,12 +30,6 @@ const ENDPOINT_CONFIG: Record<
     folder: 'courses/attachments',
     label: 'Pilih atau drag file lampiran (maks. 16MB)',
     maxSize: 16 * 1024 * 1024,
-  },
-  chapterVideo: {
-    folder: 'courses/videos',
-    accept: { 'video/*': ['.mp4', '.mov', '.webm'] },
-    label: 'Pilih atau drag video (maks. 512MB)',
-    maxSize: 512 * 1024 * 1024,
   },
 }
 

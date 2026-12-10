@@ -1,25 +1,41 @@
 'use client'
 
 import * as z from 'zod'
-import { api } from '@/lib/api'
 import { useState } from 'react'
 import toast from 'react-hot-toast'
+import { useForm } from 'react-hook-form'
 import { useRouter } from 'next/navigation'
-import MuxPlayer from '@mux/mux-player-react'
-import type { Chapter, MuxData } from '@/types/lms'
-import { Pencil, PlusCircle, Video } from 'lucide-react'
+import { zodResolver } from '@hookform/resolvers/zod'
+import { Loader2, Pencil, PlusCircle, Video } from 'lucide-react'
 
+import { api } from '@/lib/api'
+import type { Chapter } from '@/types/lms'
+import { getYouTubeEmbedUrl, isValidYouTubeUrl } from '@/lib/youtube'
+import { Input } from '@/components/ui/input'
 import { Button } from '@/components/ui/button'
-import { FileUpload } from '@/components/file-upload'
+import {
+  Form,
+  FormControl,
+  FormField,
+  FormItem,
+  FormMessage,
+} from '@/components/ui/form'
 
 interface ChapterVideoFormProps {
   courseId: string
   chapterId: string
-  initialData: Chapter & { muxData?: MuxData | null }
+  initialData: Chapter
 }
 
 const formSchema = z.object({
-  videoUrl: z.string().trim().min(1, 'Video is required'),
+  videoUrl: z
+    .string()
+    .trim()
+    .min(1, 'YouTube URL is required')
+    .refine(isValidYouTubeUrl, {
+      message:
+        'Please enter a valid YouTube URL (youtube.com/watch?v=..., youtu.be/..., or youtube.com/embed/...)',
+    }),
 })
 
 export const ChapterVideoForm = ({
@@ -32,6 +48,20 @@ export const ChapterVideoForm = ({
   const [isEditing, setIsEditing] = useState(false)
 
   const toggleEdit = () => setIsEditing(prev => !prev)
+
+  const form = useForm<z.infer<typeof formSchema>>({
+    resolver: zodResolver(formSchema),
+    mode: 'onChange',
+    defaultValues: {
+      videoUrl: initialData.videoUrl || '',
+    },
+  })
+
+  const { isSubmitting, isValid } = form.formState
+  const watchedVideoUrl = form.watch('videoUrl')
+
+  const savedEmbedUrl = getYouTubeEmbedUrl(initialData.videoUrl)
+  const previewEmbedUrl = getYouTubeEmbedUrl(watchedVideoUrl)
 
   const onSubmit = async (values: z.infer<typeof formSchema>) => {
     try {
@@ -48,7 +78,13 @@ export const ChapterVideoForm = ({
   }
 
   return (
-    <div className="p-4 mt-6 border rounded-md bg-slate-100">
+    <div className="relative p-4 mt-6 border rounded-md bg-slate-100">
+      {isSubmitting && (
+        <div className="absolute top-0 right-0 z-10 flex items-center justify-center w-full h-full rounded-md bg-slate-500/20">
+          <Loader2 className="w-6 h-6 animate-spin text-sky-700" />
+        </div>
+      )}
+
       <div className="flex items-center justify-between font-medium">
         <span>Chapter video</span>
 
@@ -73,36 +109,78 @@ export const ChapterVideoForm = ({
 
       {!isEditing &&
         (!initialData.videoUrl ? (
-          <div className="flex items-center justify-center rounded-md h-60 bg-slate-200">
+          <div className="flex items-center justify-center mt-2 rounded-md h-60 bg-slate-200">
             <Video className="w-10 h-10 text-slate-500" />
           </div>
+        ) : savedEmbedUrl ? (
+          <div className="relative w-full mt-2 aspect-video">
+            <iframe
+              src={savedEmbedUrl}
+              title={initialData.title || 'Chapter video preview'}
+              allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture; web-share"
+              allowFullScreen
+              className="w-full h-full border-0 rounded-md"
+            />
+          </div>
         ) : (
-          <div className="relative mt-2 aspect-video">
-            <MuxPlayer playbackId={initialData?.muxData?.playbackId || ''} />
+          <div className="flex items-center justify-center p-4 mt-2 text-sm text-center rounded-md h-60 bg-slate-200 text-slate-600">
+            Invalid YouTube URL. Click &quot;Edit video&quot; to update the link.
           </div>
         ))}
 
       {isEditing && (
-        <div>
-          <FileUpload
-            endpoint="chapterVideo"
-            onChange={url => {
-              if (url) {
-                onSubmit({ videoUrl: url })
-              }
-            }}
-          />
+        <Form {...form}>
+          <form
+            className="mt-4 space-y-4"
+            onSubmit={form.handleSubmit(onSubmit)}
+          >
+            <FormField
+              name="videoUrl"
+              control={form.control}
+              render={({ field }) => (
+                <FormItem>
+                  <FormControl>
+                    <Input
+                      disabled={isSubmitting}
+                      placeholder="https://www.youtube.com/watch?v=..."
+                      {...field}
+                    />
+                  </FormControl>
 
-          <div className="mt-4 text-xs text-muted-foreground">
-            Upload this chapter&apos;s video
-          </div>
-        </div>
+                  <FormMessage />
+                </FormItem>
+              )}
+            />
+
+            {previewEmbedUrl && (
+              <div className="relative w-full aspect-video">
+                <iframe
+                  src={previewEmbedUrl}
+                  title={initialData.title || 'YouTube video preview'}
+                  allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture; web-share"
+                  allowFullScreen
+                  className="w-full h-full border-0 rounded-md"
+                />
+              </div>
+            )}
+
+            <div className="text-xs text-muted-foreground">
+              Paste a YouTube link (youtube.com/watch?v=..., youtu.be/..., or
+              youtube.com/embed/...).
+            </div>
+
+            <div className="flex items-center gap-x-2">
+              <Button disabled={isSubmitting || !isValid} type="submit">
+                Save
+              </Button>
+            </div>
+          </form>
+        </Form>
       )}
 
       {initialData.videoUrl && !isEditing && (
-        <div className="mt-2 text-xs text-muted-foreground">
-          Videos can take a few minutes to process. Refresh the page if video
-          does not appear.
+        <div className="mt-2 text-xs break-all text-muted-foreground">
+          {initialData.videoUrl}
         </div>
       )}
     </div>

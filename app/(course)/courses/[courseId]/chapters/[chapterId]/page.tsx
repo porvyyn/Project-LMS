@@ -27,7 +27,6 @@ export default async function ChapterIdPage({
   const {
     course,
     chapter,
-    muxData,
     purchase,
     attachments,
     nextChapter,
@@ -67,7 +66,7 @@ export default async function ChapterIdPage({
             chapterId={params.chapterId}
             completeOnEnd={completeOnEnd}
             nextChapterId={nextChapter?.id}
-            playbackId={muxData?.playbackId!}
+            videoUrl={chapter.videoUrl}
           />
         </div>
 

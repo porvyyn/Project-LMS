@@ -2,9 +2,9 @@ import Stripe from 'stripe'
 import { Router, type Response } from 'express'
 
 import { adminDb, COLLECTIONS, FieldValue } from '../lib/firebase'
-import { getMuxVideo } from '../lib/mux'
 import { getStripe } from '../lib/stripe'
 import { isTeacher } from '../lib/teacher'
+import { isValidYouTubeUrl } from '../lib/youtube'
 import { requireAuth, type AuthenticatedRequest } from '../middleware/auth'
 
 export const coursesRouter = Router()
@@ -168,23 +168,9 @@ coursesRouter.delete(
           .get(),
       ])
 
-      const muxVideo = getMuxVideo()
       const batch = adminDb.batch()
 
       for (const chapterDoc of chaptersSnap.docs) {
-        const muxDoc = await adminDb
-          .collection(COLLECTIONS.MUX_DATA)
-          .doc(chapterDoc.id)
-          .get()
-
-        if (muxDoc.exists) {
-          const assetId = muxDoc.data()?.assetId as string | undefined
-          if (assetId) {
-            await muxVideo.Assets.del(assetId).catch(() => {})
-          }
-          batch.delete(muxDoc.ref)
-        }
-
         const progressSnap = await adminDb
           .collection(COLLECTIONS.USER_PROGRESS)
           .where('chapterId', '==', chapterDoc.id)
@@ -499,20 +485,6 @@ coursesRouter.delete(
       }
 
       const chapterData = chapterDoc.data()!
-      if (chapterData.videoUrl) {
-        const muxDoc = await adminDb
-          .collection(COLLECTIONS.MUX_DATA)
-          .doc(chapterId)
-          .get()
-        if (muxDoc.exists) {
-          const assetId = muxDoc.data()?.assetId as string | undefined
-          if (assetId) {
-            const muxVideo = getMuxVideo()
-            await muxVideo.Assets.del(assetId).catch(() => {})
-          }
-          await muxDoc.ref.delete()
-        }
-      }
 
       await chapterRef.delete()
       await unpublishCourseIfNoPublishedChapters(courseId)
@@ -562,33 +534,23 @@ coursesRouter.patch(
         }
       }
 
-      await chapterRef.update(updateData)
-
-      if (values.videoUrl) {
-        const muxVideo = getMuxVideo()
-        const muxRef = adminDb.collection(COLLECTIONS.MUX_DATA).doc(chapterId)
-        const existingMux = await muxRef.get()
-
-        if (existingMux.exists) {
-          const oldAssetId = existingMux.data()?.assetId as string | undefined
-          if (oldAssetId) {
-            await muxVideo.Assets.del(oldAssetId).catch(() => {})
+      if ('videoUrl' in updateData) {
+        const rawVideoUrl = updateData.videoUrl
+        if (rawVideoUrl !== null && rawVideoUrl !== undefined) {
+          const trimmedUrl =
+            typeof rawVideoUrl === 'string' ? rawVideoUrl.trim() : ''
+          if (!trimmedUrl) {
+            updateData.videoUrl = null
+          } else if (!isValidYouTubeUrl(trimmedUrl)) {
+            res.status(400).send('Invalid YouTube URL')
+            return
+          } else {
+            updateData.videoUrl = trimmedUrl
           }
-          await muxRef.delete()
         }
-
-        const asset = await muxVideo.Assets.create({
-          test: false,
-          input: values.videoUrl,
-          playback_policy: 'public',
-        })
-
-        await muxRef.set({
-          chapterId,
-          assetId: asset.id,
-          playbackId: asset.playback_ids?.[0]?.id ?? null,
-        })
       }
+
+      await chapterRef.update(updateData)
 
       const updated = await chapterRef.get()
       res.json({ id: updated.id, ...updated.data() })
@@ -619,17 +581,13 @@ coursesRouter.patch(
       }
 
       const chapterRef = adminDb.collection(COLLECTIONS.CHAPTERS).doc(chapterId)
-      const [chapterDoc, muxDoc] = await Promise.all([
-        chapterRef.get(),
-        adminDb.collection(COLLECTIONS.MUX_DATA).doc(chapterId).get(),
-      ])
+      const chapterDoc = await chapterRef.get()
 
       const chapter = chapterDoc.data()
       if (
         !chapterDoc.exists ||
         !chapter ||
         chapter.courseId !== courseId ||
-        !muxDoc.exists ||
         !chapter.title ||
         !chapter.videoUrl ||
         !chapter.description

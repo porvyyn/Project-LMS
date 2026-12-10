@@ -5,7 +5,7 @@ import { ArrowLeft, Eye, LayoutDashboard, Video } from 'lucide-react'
 import { auth } from '@/lib/auth'
 import { adminDb } from '@/lib/firebase-admin'
 import { COLLECTIONS, docToData } from '@/lib/firestore-helpers'
-import type { Chapter, Course, MuxData } from '@/types/lms'
+import type { Chapter, Course } from '@/types/lms'
 import { Banner } from '@/components/banner'
 import { IconBadge } from '@/components/icon-badge'
 import { ChapterActions } from './_components/chapter-actions'
@@ -28,15 +28,13 @@ const ChapterIdPage = async ({
     return redirect('/')
   }
 
-  const [chapterDoc, courseDoc, muxDoc] = await Promise.all([
+  const [chapterDoc, courseDoc] = await Promise.all([
     adminDb.collection(COLLECTIONS.CHAPTERS).doc(params.chapterId).get(),
     adminDb.collection(COLLECTIONS.COURSES).doc(params.courseId).get(),
-    adminDb.collection(COLLECTIONS.MUX_DATA).doc(params.chapterId).get(),
   ])
 
   const chapterData = docToData<Chapter>(chapterDoc)
   const courseData = docToData<Course>(courseDoc)
-  const muxData = docToData<MuxData>(muxDoc)
 
   if (
     !chapterData ||
@@ -49,7 +47,6 @@ const ChapterIdPage = async ({
 
   const chapter = {
     ...chapterData,
-    muxData,
     course: {
       userId: courseData.userId,
     },
